@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Date** | 11-12-2026, 04:20 PM–09:00 PM EST |
-| **Milestone** | M3 (data and secrets) |
-| **Impact** | Data tier blocked: the SQL server couldn't be created, so its private endpoint failed too. No data or running services affected (nothing was live yet). |
-| **Status** | Resolved: SQL server deployed in Central US; private endpoint connects to it from vnet-lark in East US |
+| Date | 11-12-2026, 04:20 PM–09:00 PM EST |
+| Milestone | M3 (data and secrets) |
+| Impact | Data tier blocked: the SQL server couldn't be created, so its private endpoint failed too. No data or running services affected (nothing was live yet). |
+| Status | Resolved: SQL server deployed in Central US; private endpoint connects to it from vnet-lark in East US |
 
 ## Symptoms
 
@@ -24,7 +24,7 @@ Evidence: [`m3-01`](../evidence/m3-01-data-tier.txt), [`m3-02`](../evidence/m3-0
 
 My first hypothesis was a temporary capacity problem in East US, which is why I tried the next-closest region. When
 East US 2 failed the same way, I stopped trying regions one at a time and asked Azure directly: the SQL
-**capabilities API** (`Microsoft.Sql/locations/{region}/capabilities`) reports, per subscription and region, whether
+capabilities API (`Microsoft.Sql/locations/{region}/capabilities`) reports, per subscription and region, whether
 new servers can be provisioned and why not.
 
 | Region | Status | Reason |
@@ -38,10 +38,10 @@ The probe matched the failures exactly (both regions I'd hit were restricted), s
 
 ## Root cause
 
-1. **Subscription-level provisioning restriction.** My subscription is restricted from creating new SQL servers in
+1. Subscription-level provisioning restriction. My subscription is restricted from creating new SQL servers in
    the busiest US regions. It isn't an outage: it's a standing limit that Microsoft lifts only through a support
    request.
-2. **Name reserved by the failed attempt.** Resource Manager kept a record of the server name in the region where
+2. Name reserved by the failed attempt. Resource Manager kept a record of the server name in the region where
    creation was attempted, so the same name couldn't be created in another region. My naming function hashed only the
    subscription ID, so it produced the same name for every region.
 
@@ -49,7 +49,7 @@ The probe matched the failures exactly (both regions I'd hit were restricted), s
 
 | Change | File |
 |---|---|
-| SQL server and database in **Central US** (closest available region); Key Vault, network and everything else stay in East US | `infra/data/main.bicep` (`sqlLocation`), `infra/app/main.bicepparam` |
+| SQL server and database in Central US (closest available region); Key Vault, network and everything else stay in East US | `infra/data/main.bicep` (`sqlLocation`), `infra/app/main.bicepparam` |
 | Region added to the SQL name hash: `uniqueString(subscriptionId, 'larkspur-azure-platform', location)` | `infra/shared/naming.bicep` |
 | `rg-lark-data` alone allows `eastus` + `centralus`; `rg-lark-app` stays East US only | `infra/governance/main.bicep` (`dataAllowedLocations`) |
 
@@ -67,11 +67,11 @@ with purge protection: deleting it would have reserved its deterministic name fo
 
 ## Prevention
 
-- **Check capacity before choosing a region.** The capabilities probe takes seconds and is now the first step
+- Check capacity before choosing a region. The capabilities probe takes seconds and is now the first step
   whenever a region is chosen for SQL.
-- **Region-aware names** for resources whose names are global DNS names, so a failed attempt in one region can't
+- Region-aware names for resources whose names are global DNS names, so a failed attempt in one region can't
   block another.
-- **Fail fast in deployment scripts.** My first run kept executing after the failure and produced misleading
+- Fail fast in deployment scripts. My first run kept executing after the failure and produced misleading
   follow-on errors; every block now runs inside a script block that stops at the first failed step.
-- **Production path:** open a "Service and subscription limits" support request for the preferred region, and keep
+- Production path: open a "Service and subscription limits" support request for the preferred region, and keep
   the data tier in the same region as the app where latency matters.
