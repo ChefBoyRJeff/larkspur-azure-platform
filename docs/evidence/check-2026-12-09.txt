@@ -1,0 +1,72 @@
+Read-only check of what is still deployed, run with a scratch script (az CLI, signed in as me) before the docs rewrite.
+Nothing was changed. Server and vault names are shortened to sql-lark-… / kv-lark-…; IDs and e-mail addresses are masked.
+An earlier run the same morning read the free_amount_remaining metric without an end time, so az returned only one hour
+and showed no data points (the mistake my runbook warns about). This is the corrected run.
+The log search alert in section 5 belongs to larkspur-ops-automation, and the 12-05 log rows are sessions that project ran.
+The free amount resets on the 1st of each month: the 12-05 value (99,003) is December's.
+
+=== Larkspur Azure platform read-only check, 12-09-2026 11:27:41 AM EST ===
+repo ca4cb1d on main; subscription: AZ104_PracticeSubscription
+
+--- 1. Resource groups ---
+  rg-lark-data: exists, 13 resources
+    Microsoft.Insights/actiongroups: ag-lark-ops (global)
+    Microsoft.Insights/activityLogAlerts: alert-lark-data-resource-health (global)
+    Microsoft.Insights/metricalerts: alert-lark-sql-free-amount (global)
+    Microsoft.Insights/workbooks: <guid> (eastus)
+    Microsoft.KeyVault/vaults: kv-lark-… (eastus)
+    Microsoft.ManagedIdentity/userAssignedIdentities: id-lark-migrator (eastus)
+    Microsoft.ManagedIdentity/userAssignedIdentities: id-lark-tracking-api (eastus)
+    Microsoft.Network/privateDnsZones: privatelink.database.windows.net (global)
+    Microsoft.Network/privateDnsZones: privatelink.vaultcore.azure.net (global)
+    Microsoft.OperationalInsights/workspaces: log-lark (eastus)
+    Microsoft.Sql/servers: sql-lark-… (centralus)
+    Microsoft.Sql/servers/databases: sql-lark-…/master (centralus)
+    Microsoft.Sql/servers/databases: sql-lark-…/sqldb-lark-tracking (centralus)
+  rg-lark-app: exists, 0 resources
+  rg-lark-app-infra: does not exist
+
+--- 2. SQL server and database ---
+  sql-lark-…: centralus, public network access Disabled, Entra-only True, admin type Group, min TLS 1.2
+  databases: master, sqldb-lark-tracking
+  sqldb-lark-tracking: GP_S_Gen5_2, status Paused, useFreeLimit True, when exhausted AutoPause, backup redundancy Local
+  free_amount_remaining (last 30 days, 26 data points): first 99340 at 2026-11-13 01:27 UTC; latest 99003 vCore-seconds at 2026-12-05 16:27 UTC
+
+--- 3. Key Vault, private DNS zones, locks ---
+  kv-lark-…: eastus, RBAC True, public network access Disabled, default action Deny, bypass None, purge protection True, soft delete 7 days
+  privatelink.database.windows.net: 0 VNet links, 0 A records
+  privatelink.vaultcore.azure.net: 0 VNet links, 0 A records
+  lock in rg-lark-data: lock-sqldb-lark-tracking, CanNotDelete, on rg-lark-data/providers/Microsoft.Sql/servers/sql-lark-…/databases/sqldb-lark-tracking
+  locks in rg-lark-app: none
+
+--- 4. Policy assignments ---
+  rg-lark-data: 3 assigned here: lark-allowed-locations (Default), lark-deny-sql-public-access (Default), lark-require-costcenter (Default)
+  rg-lark-app: 2 assigned here: lark-allowed-locations (Default), lark-require-costcenter (Default)
+
+--- 5. Alerts, action group, workbook, Log Analytics ---
+  metric alert alert-lark-sql-free-amount: enabled True, frequency PT1H
+  activity log alert alert-lark-data-resource-health: enabled True
+  log search alerts in rg-lark-*: 1 (alert-lark-ops-finding in rg-lark-ops)
+  action group ag-lark-ops: enabled True, e-mail receivers 1 (addresses not shown)
+  workbooks: 1
+  log-lark: SKU PerGB2018, retention 30 days, daily cap 0.1 GB
+  Container Apps log rows (last 30 days): Rows 12651; Newest 2026-12-05 17:34 UTC
+
+--- 6. Pipeline identities and custom roles ---
+  gh-lark-plan: secrets 0, certificates 0, federated credentials 1
+  gh-lark-deploy: secrets 0, certificates 0, federated credentials 1
+  custom roles: Larkspur Data-Tier Integrator, Larkspur Group Reader, Larkspur receiver queue message updater - rg-lark-edge-integration, Larkspur What-If Reader
+
+--- 7. Cost since the cost report (actual cost, Cost Management data lags about a day) ---
+  rg-lark-app / Azure Monitor: 0.00 USD
+  rg-lark-app / Virtual Network: 0.08 USD
+  rg-lark-app-infra / Load Balancer: 0.10 USD
+  rg-lark-app-infra / Virtual Network: 0.02 USD
+  rg-lark-data / Azure DNS: 0.53 USD
+  rg-lark-data / Azure Monitor: 0.00 USD
+  rg-lark-data / Key Vault: 0.00 USD
+  rg-lark-data / Log Analytics: 0.00 USD
+  rg-lark-data / SQL Database: 0.00 USD
+  total 11-23-2026 to today: 0.73
+
+DONE cap-check

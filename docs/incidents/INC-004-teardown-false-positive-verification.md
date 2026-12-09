@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Date** | 11-13-2026, 10:58 AM–11:36 AM EST |
-| **Milestone** | M5 (deployment pipeline) |
-| **Impact** | None to cost (the group really was gone), but the pipeline's teardown printed a verification it couldn't have made. If the group had been left behind, its load balancer and public IPs would have kept billing while the log said they were gone |
-| **Status** | Resolved: the check fails on any error; the deploy identity can read resource group metadata |
+| Date | 11-13-2026, 10:58 AM–11:36 AM EST |
+| Milestone | M5 (deployment pipeline) |
+| Impact | None to cost (the group really was gone), but the pipeline's teardown printed a verification it couldn't have made. If the group had been left behind, its load balancer and public IPs would have kept billing while the log said they were gone |
+| Status | Resolved: the check fails on any error; the deploy identity can read resource group metadata |
 
 ## Symptoms
 
@@ -40,7 +40,7 @@ A refused check is not a negative result. My script turned "I can't tell" into "
 | Grant a role on `rg-lark-app-infra` | Not possible: the group doesn't exist between sessions, and Azure recreates it each time |
 | Skip the check in the pipeline and trust Azure to delete the group | Rejected: that group is exactly what keeps billing if something goes wrong |
 | Built-in Reader on the subscription | Rejected: far more read access than the check needs, across my other projects |
-| **Custom role with only `Microsoft.Resources/subscriptions/resourceGroups/read` on the subscription** | Chosen: it shows resource group names, locations and tags, and nothing inside any group |
+| Custom role with only `Microsoft.Resources/subscriptions/resourceGroups/read` on the subscription | Chosen: it shows resource group names, locations and tags, and nothing inside any group |
 
 ## Remediation
 
